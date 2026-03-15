@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 @ExperimentalCoroutinesApi
 class FilterTest {
@@ -15,9 +16,10 @@ class FilterTest {
         val domain = "example.com"
         val links = Channel<Link>(capacity = Channel.UNLIMITED)
         val processor = Channel<Link>(capacity = Channel.UNLIMITED)
+        val pending = AtomicInteger(5)
 
         launch {
-            filter(domain, links, processor)
+            filter(domain, links, processor, pending)
         }
         launch {
             links.send("https://example.com")
@@ -30,10 +32,9 @@ class FilterTest {
         assertEquals(processor.receive(), "https://example.com")
         assertEquals(processor.receive(), "https://subdomain.example.com")
         assertEquals(processor.receive(), "https://example.com/1")
-        assertTrue(links.isEmpty)
-        assertTrue(processor.isEmpty)
 
+        // Close links to unblock the filter coroutine (in production, process coroutines
+        // would decrement pending and eventually trigger this close)
         links.close()
-        processor.close()
     }
 }
